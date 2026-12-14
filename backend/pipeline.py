@@ -1,5 +1,6 @@
 """Chargement des modèles et pipeline d'analyse multimodale (générateur d'événements)."""
 from __future__ import annotations
+from backend import np_compat
 
 import io
 import json
