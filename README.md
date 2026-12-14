@@ -104,3 +104,37 @@ python src/step_rq3.py
 
 - Almakhamreh & Bozkir (2026). CrossPhire: Multimodal Phishing Detection. Applied Sciences, 16(2), 751.
 - PhreshPhish : https://huggingface.co/datasets/phreshphish/phreshphish
+
+## Application web (FastAPI + React)
+
+Interface de démonstration : l'utilisateur saisit une URL, uploade le HTML et le screenshot,
+et suit l'analyse en temps réel (logs SSE) avant d'obtenir le verdict de la fusion.
+
+```
+save_models.py          réentraîne Mod 1 / 2A / 2B + fusion depuis data/processed/ -> models/
+backend/main.py         API FastAPI (upload, flux SSE, historique)
+backend/pipeline.py     chargement des modèles + pipeline d'inférence
+frontend/               React 18 + Vite + Tailwind (terminal de logs, carte résultat, historique)
+```
+
+```bash
+# 1. Générer les modèles (≈30 s) — le modèle image est lu depuis data/processed/mod3_resnet50.pt
+python save_models.py
+
+# 2. Backend (depuis la racine du projet)
+pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --port 8000
+
+# 3. Frontend (autre terminal)
+cd frontend
+npm install
+npm run dev            # http://localhost:5173 (proxy /api -> :8000)
+```
+
+API :
+- `POST /api/analyze` (multipart : `url`, `html`, `screenshot`) → `{job_id}`
+- `GET /api/analyze/{job_id}/stream` → flux SSE : événements `log` (`ok` / `progress` / `error` / `info`), `result`, `done`
+- `GET /api/history`, `DELETE /api/history`, `DELETE /api/history/{id}`, `GET /api/health`
+
+La fusion (LogReg sur les 4 probas) est entraînée sur le split VAL ; si une modalité manque,
+le backend se replie sur la moyenne des experts disponibles.
